@@ -13,6 +13,8 @@ on:
 
 jobs:
   ping:
+    permissions:
+      actions: write # nécessaire à l'étape « maintenir le workflow actif »
     name: Ping Supabase
     runs-on: ubuntu-latest
     steps:
@@ -32,3 +34,15 @@ jobs:
             echo "::error::Le projet Supabase a répondu avec une erreur serveur ($code)."
             exit 1
           fi
+
+      # GitHub désactive les workflows planifiés après 60 jours sans activité
+      # dans le dépôt (courriel d'avertissement reçu le 2026-12-07). Réactiver
+      # le workflow via l'API à chaque exécution remet ce compteur à zéro : il
+      # ne s'arrête donc plus tant qu'il tourne. Si malgré tout l'appel
+      # échoue, un avertissement visible est émis sans faire échouer le ping.
+      - name: Maintenir ce workflow actif
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow enable supabase-keepalive.yml || echo "::warning::Impossible de réactiver supabase-keepalive.yml (inactivité du dépôt ?)"
